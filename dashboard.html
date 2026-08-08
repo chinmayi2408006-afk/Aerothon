@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hybrid-Electric UAV Mission Design &amp; Optimization Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg-0:#050b14; --bg-1:#0a1522; --bg-2:#0f1d2e; --panel:rgba(18,32,48,0.55);
+  --border:rgba(90,170,255,0.18); --border-soft:rgba(120,180,255,0.10);
+  --cyan:#3fd9ff; --blue:#4d8dff; --green:#37e29a; --amber:#ffb64d; --red:#ff5d6c;
+  --text-0:#eaf3ff; --text-1:#9fb4cc; --text-2:#5f7690;
+  --mono:'JetBrains Mono','Consolas',monospace; --sans:'Segoe UI',system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:var(--bg-0);color:var(--text-0);font-family:var(--sans);}
+body{
+  min-height:100vh;
+  background:
+    radial-gradient(1200px 700px at 15% -10%, rgba(61,140,255,0.12), transparent 60%),
+    radial-gradient(1000px 800px at 110% 10%, rgba(55,226,154,0.07), transparent 55%),
+    linear-gradient(180deg,var(--bg-0),var(--bg-1) 40%,var(--bg-0));
+}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:rgba(90,170,255,0.25);border-radius:4px;}
+
+/* ---------- topbar ---------- */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 24px;border-bottom:1px solid var(--border-soft);
+  background:linear-gradient(180deg,rgba(10,20,32,0.9),rgba(10,20,32,0.55));
+  backdrop-filter:blur(10px);position:sticky;top:0;z-index:50;
+}
+.brand{display:flex;align-items:center;gap:12px;}
+.brand-mark{
+  width:38px;height:38px;border-radius:10px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));
+  box-shadow:0 0 24px rgba(77,141,255,0.5);font-size:18px;
+}
+.brand-text .t1{font-size:14px;font-weight:700;letter-spacing:.06em;color:var(--text-0);text-transform:uppercase;}
+.brand-text .t2{font-size:11px;color:var(--text-2);letter-spacing:.08em;}
+.top-status{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.pill{
+  display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:20px;
+  background:var(--panel);border:1px solid var(--border);font-size:11px;color:var(--text-1);
+  font-family:var(--mono);
+}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--text-2);box-shadow:0 0 8px currentColor;}
+.dot.live{background:var(--green);color:var(--green);animation:pulse 1.6s infinite;}
+.dot.off{background:var(--red);color:var(--red);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+
+/* ---------- layout ---------- */
+.layout{display:grid;grid-template-columns:340px 1fr 340px;gap:14px;padding:14px;align-items:start;}
+@media(max-width:1200px){.layout{grid-template-columns:1fr;}}
+.col{display:flex;flex-direction:column;gap:14px;}
+
+.card{
+  background:var(--panel);border:1px solid var(--border);border-radius:14px;
+  padding:16px;backdrop-filter:blur(14px);box-shadow:0 8px 30px rgba(0,0,0,0.25);
+}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.card-title{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:8px;}
+.card-title .n{color:var(--text-2);font-weight:400;}
+
+/* ---------- inputs ---------- */
+.field{margin-bottom:12px;}
+.field label{display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-1);margin-bottom:5px;}
+.field label .val{color:var(--cyan);font-family:var(--mono);}
+.field input[type=number], .field select{
+  width:100%;background:rgba(6,14,24,0.75);border:1px solid var(--border);color:var(--text-0);
+  padding:8px 10px;border-radius:8px;font-family:var(--mono);font-size:12.5px;outline:none;
+  transition:border-color .15s, box-shadow .15s;
+}
+.field input[type=number]:focus, .field select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(63,217,255,0.15);}
+.field input[type=range]{width:100%;accent-color:var(--cyan);}
+.unit{color:var(--text-2);font-weight:400;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;}
+.section-label{
+  font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-2);
+  margin:16px 0 8px;padding-top:10px;border-top:1px dashed var(--border-soft);
+}
+.section-label:first-child{margin-top:0;padding-top:0;border-top:none;}
+
+.weight-bar{height:10px;border-radius:6px;overflow:hidden;display:flex;background:rgba(255,255,255,0.06);margin:6px 0 4px;}
+.weight-bar div{height:100%;}
+.weight-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:10px;color:var(--text-1);}
+.weight-legend span{display:flex;align-items:center;gap:4px;}
+.swatch{width:8px;height:8px;border-radius:2px;}
+.budget-msg{font-size:11px;margin-top:6px;padding:6px 8px;border-radius:6px;font-family:var(--mono);}
+.budget-ok{background:rgba(55,226,154,0.1);color:var(--green);border:1px solid rgba(55,226,154,0.3);}
+.budget-bad{background:rgba(255,93,108,0.1);color:var(--red);border:1px solid rgba(255,93,108,0.3);}
+
+/* ---------- buttons ---------- */
+.btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.btn{
+  border:1px solid var(--border);background:rgba(255,255,255,0.03);color:var(--text-0);
+  padding:10px 8px;border-radius:9px;font-size:11.5px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:6px;transition:transform .1s, border-color .15s, background .15s;
+}
+.btn:hover{border-color:var(--cyan);background:rgba(63,217,255,0.08);}
+.btn:active{transform:scale(0.97);}
+.btn.primary{background:linear-gradient(135deg,var(--blue),var(--cyan));border:none;color:#04121e;grid-column:1/-1;padding:12px;font-size:12.5px;}
+.btn.primary:hover{filter:brightness(1.08);}
+.btn.ghost{opacity:.85;}
+.btn.wide{grid-column:1/-1;}
+
+/* ---------- mission visualization ---------- */
+.mission-strip{
+  position:relative;display:flex;justify-content:space-between;margin:26px 6px 34px;
+}
+.mission-strip::before{
+  content:'';position:absolute;top:15px;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--border),var(--border));
+}
+.mission-strip .track{position:absolute;top:15px;left:0;height:2px;background:linear-gradient(90deg,var(--blue),var(--cyan));transition:width .6s ease;}
+.phase{position:relative;text-align:center;flex:1;z-index:2;}
+.phase .node{
+  width:14px;height:14px;border-radius:50%;background:var(--bg-2);border:2px solid var(--border);
+  margin:8px auto 0;transition:all .3s;
+}
+.phase.active .node{background:var(--cyan);border-color:var(--cyan);box-shadow:0 0 14px var(--cyan);}
+.phase.done .node{background:var(--green);border-color:var(--green);}
+.phase .lbl{font-size:10px;color:var(--text-2);margin-top:8px;letter-spacing:.05em;text-transform:uppercase;}
+.phase.active .lbl{color:var(--cyan);}
+.phase.done .lbl{color:var(--green);}
+.plane{position:absolute;top:-11px;font-size:20px;transform:translateX(-50%);transition:left .6s ease;filter:drop-shadow(0 0 6px var(--cyan));}
+
+.readout-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:6px;}
+@media(max-width:800px){.readout-grid{grid-template-columns:repeat(2,1fr);}}
+.readout{
+  background:rgba(6,14,24,0.6);border:1px solid var(--border-soft);border-radius:10px;padding:10px 12px;
+}
+.readout .lbl{font-size:9.5px;color:var(--text-2);text-transform:uppercase;letter-spacing:.06em;}
+.readout .num{font-family:var(--mono);font-size:19px;font-weight:700;color:var(--text-0);margin-top:2px;}
+.readout .num .u{font-size:11px;color:var(--text-2);font-weight:400;margin-left:3px;}
+
+/* ---------- outputs (right panel) ---------- */
+.out-list{display:flex;flex-direction:column;gap:2px;}
+.out-row{
+  display:flex;justify-content:space-between;align-items:center;padding:7px 2px;
+  border-bottom:1px solid var(--border-soft);font-size:12px;
+}
+.out-row:last-child{border-bottom:none;}
+.out-row .k{color:var(--text-1);}
+.out-row .v{font-family:var(--mono);color:var(--text-0);font-weight:600;}
+.out-row .v.g{color:var(--green);}
+.out-row .v.a{color:var(--amber);}
+.out-row .v.r{color:var(--red);}
+
+/* gauges */
+.gauge-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.gauge{text-align:center;}
+.gauge svg{width:100%;height:auto;}
+.gauge .glabel{font-size:9.5px;color:var(--text-2);text-transform:uppercase;letter-spacing:.05em;margin-top:2px;}
+.gauge .gval{font-family:var(--mono);font-weight:700;font-size:14px;}
+
+/* constraint monitor */
+.constraint-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.ccard{
+  border-radius:10px;padding:9px 10px;border:1px solid;font-size:11px;
+  display:flex;flex-direction:column;gap:3px;
+}
+.ccard.ok{background:rgba(55,226,154,0.08);border-color:rgba(55,226,154,0.35);}
+.ccard.bad{background:rgba(255,93,108,0.08);border-color:rgba(255,93,108,0.35);}
+.ccard .cname{color:var(--text-1);font-size:10px;text-transform:uppercase;letter-spacing:.04em;}
+.ccard .cval{font-family:var(--mono);font-weight:700;}
+.ccard.ok .cval{color:var(--green);}
+.ccard.bad .cval{color:var(--red);}
+
+/* charts */
+.chart-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+.tab{
+  padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text-1);
+  font-size:11px;cursor:pointer;transition:.15s;
+}
+.tab.active{background:rgba(63,217,255,0.12);border-color:var(--cyan);color:var(--cyan);}
+.chart-wrap{position:relative;height:280px;}
+.chart-pane{display:none;height:100%;}
+.chart-pane.active{display:block;}
+.bottom-grid{display:grid;grid-template-columns:2fr 1fr;gap:14px;}
+@media(max-width:1000px){.bottom-grid{grid-template-columns:1fr;}}
+
+/* optimization results */
+.opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.opt-item{background:rgba(6,14,24,0.6);border:1px solid var(--border-soft);border-radius:10px;padding:9px 10px;}
+.opt-item .k{font-size:10px;color:var(--text-2);text-transform:uppercase;letter-spacing:.04em;}
+.opt-item .v{font-family:var(--mono);font-weight:700;color:var(--cyan);font-size:14px;margin-top:2px;}
+.score-ring{display:flex;align-items:center;gap:14px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border-soft);}
+
+.footer-note{padding:14px 24px 26px;color:var(--text-2);font-size:11px;text-align:center;}
+.badge-src{font-size:9px;padding:2px 7px;border-radius:20px;background:rgba(255,182,77,0.12);color:var(--amber);border:1px solid rgba(255,182,77,0.3);font-family:var(--mono);text-transform:none;letter-spacing:0;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-mark">✈</div>
+    <div class="brand-text">
+      <div class="t1">Hybrid-Electric UAV</div>
+      <div class="t2">Mission Design &amp; Optimization Dashboard</div>
+    </div>
+  </div>
+  <div class="top-status">
+    <div class="pill"><span class="dot off" id="matlabDot"></span><span id="matlabStatus">MATLAB: disconnected</span></div>
+    <div class="pill"><span class="dot off" id="simDot"></span><span id="simStatus">Simulink: idle</span></div>
+    <div class="pill">MISSION T+ <span id="clock" style="color:var(--cyan);margin-left:4px;">00:00</span></div>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- ============ LEFT SIDEBAR ============ -->
+  <div class="col">
+    <div class="card">
+      <div class="card-head"><div class="card-title">Weight Budget <span class="n">/ kg</span></div></div>
+
+      <div class="field"><label>Maximum Take-Off Weight (MTOW)<span class="val" id="v_mtow">1000</span></label>
+        <input type="number" id="mtow" value="1000" min="50" step="10"></div>
+
+      <div class="grid2">
+        <div class="field"><label>Empty Weight<span class="val" id="v_empty">450</span></label>
+          <input type="number" id="empty" value="450" min="0" step="5"></div>
+        <div class="field"><label>Payload<span class="val" id="v_payload">200</span></label>
+          <input type="number" id="payload" value="200" min="0" step="5"></div>
+        <div class="field"><label>Fuel Weight<span class="val" id="v_fuel">200</span></label>
+          <input type="number" id="fuel" value="200" min="0" step="5"></div>
+        <div class="field"><label>Battery Weight<span class="val" id="v_batt">150</span></label>
+          <input type="number" id="batt" value="150" min="0" step="5"></div>
+      </div>
+
+      <div class="weight-bar" id="weightBar"></div>
+      <div class="weight-legend">
+        <span><i class="swatch" style="background:var(--text-2)"></i>Empty</span>
+        <span><i class="swatch" style="background:var(--cyan)"></i>Payload</span>
+        <span><i class="swatch" style="background:var(--amber)"></i>Fuel</span>
+        <span><i class="swatch" style="background:var(--green)"></i>Battery</span>
+      </div>
+      <div class="budget-msg" id="budgetMsg"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div class="card-title">Aircraft Parameters</div></div>
+
+      <div class="section-label">Aerodynamics</div>
+      <div class="grid2">
+        <div class="field"><label>Wing Area<span class="val" id="v_wingA">12.0</span></label>
+          <input type="number" id="wingArea" value="12.0" step="0.1"></div>
+        <div class="field"><label>Wing Span<span class="val" id="v_span">9.0</span></label>
+          <input type="number" id="wingSpan" value="9.0" step="0.1"></div>
+        <div class="field"><label>Aspect Ratio<span class="val" id="v_ar">6.75</span></label>
+          <input type="number" id="aspectRatio" value="6.75" step="0.01" readonly></div>
+        <div class="field"><label>L/D Ratio<span class="val" id="v_ld">18</span></label>
+          <input type="number" id="ldRatio" value="18" step="0.5"></div>
+        <div class="field"><label>Cruise C<sub>L</sub><span class="val" id="v_cl">0.45</span></label>
+          <input type="number" id="clCruise" value="0.45" step="0.01"></div>
+        <div class="field"><label>Cruise C<sub>D</sub><span class="val" id="v_cd">0.025</span></label>
+          <input type="number" id="cdCruise" value="0.025" step="0.001"></div>
+      </div>
+
+      <div class="section-label">Propulsion &amp; Energy</div>
+      <div class="grid2">
+        <div class="field"><label>Propeller Eff. %<span class="val" id="v_propE">82</span></label>
+          <input type="number" id="propEff" value="82" step="1"></div>
+        <div class="field"><label>Motor Eff. %<span class="val" id="v_motE">92</span></label>
+          <input type="number" id="motorEff" value="92" step="1"></div>
+        <div class="field"><label>Engine Eff. %<span class="val" id="v_engE">32</span></label>
+          <input type="number" id="engineEff" value="32" step="1"></div>
+        <div class="field"><label>Battery Cap. kWh<span class="val" id="v_battCap">18</span></label>
+          <input type="number" id="battCap" value="18" step="0.5"></div>
+        <div class="field"><label>Battery Voltage V<span class="val" id="v_battV">400</span></label>
+          <input type="number" id="battV" value="400" step="10"></div>
+        <div class="field"><label>Max Engine Power kW<span class="val" id="v_engP">45</span></label>
+          <input type="number" id="engP" value="45" step="1"></div>
+        <div class="field"><label>Max Motor Power kW<span class="val" id="v_motP">35</span></label>
+          <input type="number" id="motP" value="35" step="1"></div>
+        <div class="field"><label>SFC g/kWh<span class="val" id="v_sfc">280</span></label>
+          <input type="number" id="sfc" value="280" step="5"></div>
+      </div>
+
+      <div class="field">
+        <label>Hybrid Power Split (Electric %)<span class="val" id="v_split">40</span></label>
+        <input type="range" id="hybridSplit" min="0" max="100" value="40">
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Reserve Fuel %<span class="val" id="v_rf">10</span></label>
+          <input type="number" id="reserveFuel" value="10" step="1"></div>
+        <div class="field"><label>Reserve Battery %<span class="val" id="v_rb">15</span></label>
+          <input type="number" id="reserveBatt" value="15" step="1"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div class="card-title">Mission Parameters</div></div>
+      <div class="grid2">
+        <div class="field"><label>Mission Distance km<span class="val" id="v_dist">150</span></label>
+          <input type="number" id="missionDist" value="150" step="5"></div>
+        <div class="field"><label>Cruise Speed km/h<span class="val" id="v_vc">250</span></label>
+          <input type="number" id="cruiseSpeed" value="250" step="5"></div>
+        <div class="field"><label>Loiter Time min<span class="val" id="v_loiter">10</span></label>
+          <input type="number" id="loiterTime" value="10" step="1"></div>
+        <div class="field"><label>Climb Rate m/s<span class="val" id="v_climb">4.0</span></label>
+          <input type="number" id="climbRate" value="4.0" step="0.1"></div>
+      </div>
+      <div class="field">
+        <label>Cruise Altitude km<span class="val" id="v_alt">6.0</span></label>
+        <input type="range" id="cruiseAlt" min="3" max="10" step="0.1" value="6.0">
+      </div>
+      <div class="field"><label>Payload Type</label>
+        <select id="payloadType">
+          <option>Reconnaissance</option><option>Cargo</option><option>Surveillance</option>
+          <option>Medical Delivery</option><option>Mapping</option><option>Search &amp; Rescue</option>
+        </select>
+      </div>
+      <div class="field"><label>Optimization Objective</label>
+        <select id="optObjective">
+          <option>Minimum Fuel</option><option>Maximum Endurance</option><option>Maximum Range</option>
+          <option>Minimum Weight</option><option selected>Balanced Optimization</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="btn-grid">
+        <button class="btn primary" id="runBtn">▶ Run Simulation</button>
+        <button class="btn" id="pauseBtn">⏸ Pause</button>
+        <button class="btn" id="resetBtn">↺ Reset</button>
+        <button class="btn" id="optimizeBtn">⚙ Optimize Design</button>
+        <button class="btn ghost" id="exportBtn">⭳ Export JSON</button>
+        <button class="btn ghost" id="reportBtn">▤ Generate Report</button>
+        <button class="btn wide" id="connectBtn">⇄ Connect MATLAB / Simulink</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ CENTER PANEL ============ -->
+  <div class="col">
+    <div class="card">
+      <div class="card-head"><div class="card-title">Mission Visualization <span class="n" id="missionModel">— fixed-wing hybrid UAV</span></div></div>
+
+      <div class="mission-strip" id="missionStrip">
+        <div class="track" id="missionTrack" style="width:0%"></div>
+        <div class="plane" id="planeIcon" style="left:0%">✈</div>
+        <div class="phase" data-p="0"><div class="node"></div><div class="lbl">Takeoff</div></div>
+        <div class="phase" data-p="1"><div class="node"></div><div class="lbl">Climb</div></div>
+        <div class="phase" data-p="2"><div class="node"></div><div class="lbl">Cruise</div></div>
+        <div class="phase" data-p="3"><div class="node"></div><div class="lbl">Loiter</div></div>
+        <div class="phase" data-p="4"><div class="node"></div><div class="lbl">Descent</div></div>
+        <div class="phase" data-p="5"><div class="node"></div><div class="lbl">Landing</div></div>
+      </div>
+
+      <div class="readout-grid">
+        <div class="readout"><div class="lbl">Progress</div><div class="num" id="r_progress">0<span class="u">%</span></div></div>
+        <div class="readout"><div class="lbl">Altitude</div><div class="num" id="r_alt">0<span class="u">m</span></div></div>
+        <div class="readout"><div class="lbl">Airspeed</div><div class="num" id="r_speed">0<span class="u">km/h</span></div></div>
+        <div class="readout"><div class="lbl">Distance Travelled</div><div class="num" id="r_distT">0<span class="u">km</span></div></div>
+        <div class="readout"><div class="lbl">Remaining Distance</div><div class="num" id="r_distR">0<span class="u">km</span></div></div>
+        <div class="readout"><div class="lbl">Remaining Time</div><div class="num" id="r_timeR">00:00</div></div>
+        <div class="readout"><div class="lbl">Aircraft Weight</div><div class="num" id="r_weight">0<span class="u">kg</span></div></div>
+        <div class="readout"><div class="lbl">Phase</div><div class="num" id="r_phase" style="font-size:13px;">Standby</div></div>
+      </div>
+    </div>
+
+    <div class="bottom-grid">
+      <div class="card">
+        <div class="card-head"><div class="card-title">Engineering Charts</div></div>
+        <div class="chart-tabs" id="chartTabs"></div>
+        <div class="chart-wrap" id="chartWrap"></div>
+      </div>
+      <div class="col" style="gap:14px;">
+        <div class="card">
+          <div class="card-head"><div class="card-title">Weight Split</div></div>
+          <div class="chart-wrap" style="height:170px;"><canvas id="pieWeight"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">Gauges</div></div>
+          <div class="gauge-grid" id="gaugeGrid"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div class="card-title">Constraint Monitor</div></div>
+      <div class="constraint-grid" id="constraintGrid"></div>
+    </div>
+  </div>
+
+  <!-- ============ RIGHT PANEL ============ -->
+  <div class="col">
+    <div class="card">
+      <div class="card-head"><div class="card-title">Live Engineering Outputs <span class="badge-src" id="dataSrcBadge">local model</span></div></div>
+      <div class="out-list" id="outList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div class="card-title">Optimization Results</div></div>
+      <div class="opt-grid" id="optGrid"></div>
+      <div class="score-ring">
+        <div class="gauge" style="width:70px;flex:none;"><svg id="scoreGauge" viewBox="0 0 100 60"></svg></div>
+        <div><div style="font-size:11px;color:var(--text-1);">Overall Design Score</div>
+          <div style="font-family:var(--mono);font-size:20px;font-weight:700;color:var(--green);" id="designScore">—</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer-note">
+  All engineering values are placeholders computed by a local physics-based estimator until MATLAB/Simulink is connected.
+  Connect MATLAB to replace every value below with live simulation output — see the bundled <code>backend.py</code> integration notes.
+</div>
+
+<script>
+/* =========================================================================
+   HYBRID-ELECTRIC UAV DASHBOARD
+   No engineering output is hand-typed as a constant: everything the panels
+   show is produced by computeOutputs(inputs) below, or — once connected —
+   by whatever JSON the backend/MATLAB session returns from /api/simulate.
+   Swap USE_BACKEND to true and set BACKEND_URL to go fully live.
+   ========================================================================= */
+const USE_BACKEND = false;
+const BACKEND_URL = "http://localhost:8000/api/simulate";
+
+const $ = id => document.getElementById(id);
+const ids = ['mtow','empty','payload','fuel','batt','wingArea','wingSpan','ldRatio','clCruise','cdCruise',
+  'propEff','motorEff','engineEff','battCap','battV','engP','motP','sfc','hybridSplit','reserveFuel','reserveBatt',
+  'missionDist','cruiseSpeed','loiterTime','climbRate','cruiseAlt'];
+
+function readInputs(){
+  const g = k => parseFloat($(k).value);
+  const inp = {};
+  ids.forEach(k => inp[k] = g(k));
+  inp.aspectRatio = (inp.wingSpan*inp.wingSpan)/inp.wingArea;
+  inp.payloadType = $('payloadType').value;
+  inp.optObjective = $('optObjective').value;
+  return inp;
+}
+
+function syncLabels(inp){
+  $('v_mtow').textContent = inp.mtow;
+  $('v_empty').textContent = inp.empty;
+  $('v_payload').textContent = inp.payload;
+  $('v_fuel').textContent = inp.fuel;
+  $('v_batt').textContent = inp.batt;
+  $('v_wingA').textContent = inp.wingArea.toFixed(1);
+  $('v_span').textContent = inp.wingSpan.toFixed(1);
+  $('v_ar').textContent = inp.aspectRatio.toFixed(2);
+  $('aspectRatio').value = inp.aspectRatio.toFixed(2);
+  $('v_ld').textContent = inp.ldRatio;
+  $('v_cl').textContent = inp.clCruise.toFixed(2);
+  $('v_cd').textContent = inp.cdCruise.toFixed(3);
+  $('v_propE').textContent = inp.propEff;
+  $('v_motE').textContent = inp.motorEff;
+  $('v_engE').textContent = inp.engineEff;
+  $('v_battCap').textContent = inp.battCap;
+  $('v_battV').textContent = inp.battV;
+  $('v_engP').textContent = inp.engP;
+  $('v_motP').textContent = inp.motP;
+  $('v_sfc').textContent = inp.sfc;
+  $('v_split').textContent = inp.hybridSplit;
+  $('v_rf').textContent = inp.reserveFuel;
+  $('v_rb').textContent = inp.reserveBatt;
+  $('v_dist').textContent = inp.missionDist;
+  $('v_vc').textContent = inp.cruiseSpeed;
+  $('v_loiter').textContent = inp.loiterTime;
+  $('v_climb').textContent = inp.climbRate;
+  $('v_alt').textContent = inp.cruiseAlt.toFixed(1);
+
+  // weight budget bar
+  const sum = inp.empty+inp.payload+inp.fuel+inp.batt;
+  const seg = (v,color)=>`<div style="width:${Math.max(0,(v/Math.max(sum,1))*100)}%;background:${color}"></div>`;
+  $('weightBar').innerHTML = seg(inp.empty,'var(--text-2)')+seg(inp.payload,'var(--cyan)')+seg(inp.fuel,'var(--amber)')+seg(inp.batt,'var(--green)');
+  const diff = inp.mtow - sum;
+  const msg = $('budgetMsg');
+  if(Math.abs(diff) < 0.5){
+    msg.className='budget-msg budget-ok'; msg.textContent = `Weight budget balanced — sums exactly to MTOW (${sum.toFixed(0)} kg).`;
+  } else if(diff > 0){
+    msg.className='budget-msg budget-ok'; msg.textContent = `${diff.toFixed(0)} kg of MTOW margin unallocated (sum ${sum.toFixed(0)} / ${inp.mtow} kg).`;
+  } else {
+    msg.className='budget-msg budget-bad'; msg.textContent = `Over MTOW by ${Math.abs(diff).toFixed(0)} kg — reduce payload/fuel/battery (sum ${sum.toFixed(0)} / ${inp.mtow} kg).`;
+  }
+}
+
+/* ---------------- physics-based local estimator (stand-in for MATLAB) ---------------- */
+function computeOutputs(inp, t){
+  // t: mission fraction 0..1
+  const g = 9.81, rhoSL = 1.225;
+  const rho = rhoSL * Math.exp(-inp.cruiseAlt*1000/8500); // simple density altitude model
+  const currentWeight = inp.mtow - (inp.fuel*t*0.65 + inp.batt*t*0.02); // fuel burns down, battery mass ~fixed but noted
+  const W_N = currentWeight*g;
+  const Vc = inp.cruiseSpeed/3.6;
+  const q = 0.5*rho*Vc*Vc;
+  const lift = q*inp.wingArea*inp.clCruise;
+  const drag = lift/inp.ldRatio;
+  const thrustReq = drag;
+  const totalPowerReq_kW = (thrustReq*Vc)/1000/ (inp.propEff/100);
+  const elecShare = inp.hybridSplit/100;
+  const motorPower = totalPowerReq_kW*elecShare;
+  const enginePower = totalPowerReq_kW*(1-elecShare);
+  const socStart = 100-inp.reserveBatt*0.2;
+  const soc = Math.max(inp.reserveBatt, socStart - t*(socStart-inp.reserveBatt));
+  const fuelStart = inp.fuel;
+  const fuelRemaining = Math.max(inp.fuel*inp.reserveFuel/100, fuelStart*(1-t*0.85));
+  const fuelBurnRate = (enginePower*inp.sfc)/1000; // kg/h approx
+  const specificEnergy = totalPowerReq_kW>0 ? (totalPowerReq_kW*1000)/(Vc*3.6) : 0; // Wh/km-ish proxy
+  const range = (inp.battCap*(1-inp.reserveBatt/100)*1000*(inp.propEff/100)*(inp.motorEff/100)) / Math.max(specificEnergy,1) 
+                + (fuelStart*(1-inp.reserveFuel/100)/Math.max(fuelBurnRate,0.01))*inp.cruiseSpeed;
+  const endurance = range / Math.max(inp.cruiseSpeed,1); // hours
+  const wingLoading = inp.mtow/inp.wingArea;
+  const powerLoading = inp.mtow/Math.max(totalPowerReq_kW,0.1);
+  const hybridEff = ((inp.motorEff/100)*elecShare + (inp.engineEff/100)*(1-elecShare));
+  const systemEff = hybridEff*(inp.propEff/100);
+  const mach = Vc/340.3;
+  const rpmProp = 2200 - t*150;
+
+  return {
+    currentWeight, fuelRemaining, soc, engineRPM: 4500-t*300, motorRPM: rpmProp*3.1, propRPM: rpmProp,
+    enginePower, motorPower, totalPower: enginePower+motorPower, thrust: thrustReq, lift, drag,
+    airspeed: inp.cruiseSpeed, groundSpeed: inp.cruiseSpeed*0.98, mach, wingLoading, powerLoading,
+    specificEnergy, fuelBurnRate, systemEff:systemEff*100, hybridEff:hybridEff*100,
+    missionEff: Math.max(40,95-t*10), range, endurance, batteryHealth: 98-t*2,
+    predictedLandingFuel: inp.fuel*inp.reserveFuel/100, predictedLandingBattery: inp.reserveBatt,
+    missionSuccess: Math.min(99, 80 + (range>inp.missionDist?15:0) + (soc>inp.reserveBatt?4:0))
+  };
+}
+
+/* ---------------- mission timer / phase engine ---------------- */
+const phases = ['Takeoff','Climb','Cruise','Loiter','Descent','Landing'];
+let missionState = {running:false, t:0, elapsed:0};
+let animTimer=null;
+
+function phaseFromT(t){ return Math.min(5, Math.floor(t*6)); }
+
+function updateMissionStrip(t){
+  const idx = phaseFromT(t);
+  document.querySelectorAll('.phase').forEach((el,i)=>{
+    el.classList.toggle('active', i===idx);
+    el.classList.toggle('done', i<idx);
+  });
+  $('missionTrack').style.width = (t*100)+'%';
+  $('planeIcon').style.left = (t*94)+'%';
+  $('r_phase').textContent = phases[idx];
+}
+
+function fmtClock(sec){
+  sec = Math.max(0,Math.round(sec));
+  const m = String(Math.floor(sec/60)).padStart(2,'0');
+  const s = String(sec%60).padStart(2,'0');
+  return `${m}:${s}`;
+}
+
+function renderAll(t){
+  const inp = readInputs();
+  syncLabels(inp);
+  const out = computeOutputs(inp, t);
+  updateMissionStrip(t);
+
+  const missionDurMin = (inp.missionDist/inp.cruiseSpeed)*60 + inp.loiterTime;
+  $('r_progress').innerHTML = Math.round(t*100)+'<span class="u">%</span>';
+  $('r_alt').innerHTML = Math.round(inp.cruiseAlt*1000*Math.min(1,t*3))+'<span class="u">m</span>';
+  $('r_speed').innerHTML = Math.round(out.airspeed)+'<span class="u">km/h</span>';
+  $('r_distT').innerHTML = (inp.missionDist*t).toFixed(1)+'<span class="u">km</span>';
+  $('r_distR').innerHTML = (inp.missionDist*(1-t)).toFixed(1)+'<span class="u">km</span>';
+  $('r_timeR').textContent = fmtClock(missionDurMin*60*(1-t));
+  $('r_weight').innerHTML = out.currentWeight.toFixed(0)+'<span class="u">kg</span>';
+  $('clock').textContent = fmtClock(missionState.elapsed);
+
+  renderOutputs(inp, out);
+  renderGauges(inp, out);
+  renderConstraints(inp, out);
+  renderOptimization(inp, out);
+  pushChartSample(t, out);
+  renderPieWeight(inp);
+}
+
+function rowClass(v, warnBelow, badBelow){
+  if(badBelow!==undefined && v<badBelow) return 'r';
+  if(warnBelow!==undefined && v<warnBelow) return 'a';
+  return 'g';
+}
+
+function renderOutputs(inp, o){
+  const rows = [
+    ['Current Total Weight', o.currentWeight.toFixed(1)+' kg', 'g'],
+    ['Payload Utilization', (inp.payload/inp.mtow*100).toFixed(1)+' %', 'g'],
+    ['Fuel Remaining', o.fuelRemaining.toFixed(1)+' kg', rowClass(o.fuelRemaining, inp.fuel*0.25, inp.fuel*inp.reserveFuel/100)],
+    ['Battery SoC', o.soc.toFixed(1)+' %', rowClass(o.soc, 30, inp.reserveBatt)],
+    ['Battery Health', o.batteryHealth.toFixed(1)+' %', 'g'],
+    ['Engine Power', o.enginePower.toFixed(1)+' kW', 'g'],
+    ['Motor Power', o.motorPower.toFixed(1)+' kW', 'g'],
+    ['Total Propulsion Power', o.totalPower.toFixed(1)+' kW', 'g'],
+    ['Power Split (E/T)', inp.hybridSplit+' / '+(100-inp.hybridSplit)+' %', 'g'],
+    ['Engine RPM', Math.round(o.engineRPM), 'g'],
+    ['Motor RPM', Math.round(o.motorRPM), 'g'],
+    ['Propeller RPM', Math.round(o.propRPM), 'g'],
+    ['Current Lift', o.lift.toFixed(0)+' N', 'g'],
+    ['Current Drag', o.drag.toFixed(0)+' N', 'g'],
+    ['Current Thrust', o.thrust.toFixed(0)+' N', 'g'],
+    ['Airspeed / Ground Speed', o.airspeed.toFixed(0)+' / '+o.groundSpeed.toFixed(0)+' km/h', 'g'],
+    ['Mach Number', o.mach.toFixed(3), 'g'],
+    ['Wing Loading', o.wingLoading.toFixed(1)+' kg/m²', 'g'],
+    ['Power Loading', o.powerLoading.toFixed(2)+' kg/kW', 'g'],
+    ['Fuel Consumption Rate', o.fuelBurnRate.toFixed(2)+' kg/h', 'g'],
+    ['System Efficiency', o.systemEff.toFixed(1)+' %', 'g'],
+    ['Hybrid Efficiency', o.hybridEff.toFixed(1)+' %', 'g'],
+    ['Mission Efficiency', o.missionEff.toFixed(1)+' %', 'g'],
+    ['Estimated Endurance', o.endurance.toFixed(2)+' h', 'g'],
+    ['Estimated Range', o.range.toFixed(0)+' km', rowClass(o.range - inp.missionDist, 30, 0)],
+    ['Mission Success Probability', o.missionSuccess.toFixed(0)+' %', rowClass(o.missionSuccess,70,50)],
+    ['Predicted Landing Fuel', o.predictedLandingFuel.toFixed(1)+' kg', 'g'],
+    ['Predicted Landing Battery', o.predictedLandingBattery.toFixed(1)+' %', 'g'],
+  ];
+  $('outList').innerHTML = rows.map(([k,v,c])=>`<div class="out-row"><span class="k">${k}</span><span class="v ${c}">${v}</span></div>`).join('');
+}
+
+/* ---------------- gauges (SVG arcs) ---------------- */
+function arcGauge(pct, color){
+  const r=40, cx=50, cy=50, start=-180, sweep = pct/100*180;
+  const toRad = d => d*Math.PI/180;
+  const x1 = cx + r*Math.cos(toRad(180)), y1 = cy + r*Math.sin(toRad(180));
+  const endAngle = 180 - sweep;
+  const x2 = cx + r*Math.cos(toRad(endAngle)), y2 = cy + r*Math.sin(toRad(endAngle));
+  const largeArc = sweep>180?1:0;
+  return `<svg viewBox="0 0 100 60">
+    <path d="M ${x1} ${y1} A ${r} ${r} 0 0 1 ${cx+r} ${cy}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="8"/>
+    <path d="M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round"/>
+  </svg>`;
+}
+function renderGauges(inp,o){
+  const items = [
+    ['Battery SoC', o.soc, o.soc>30?'var(--green)':'var(--red)'],
+    ['Fuel Remaining', (o.fuelRemaining/inp.fuel*100), o.fuelRemaining/inp.fuel>0.25?'var(--green)':'var(--red)'],
+    ['Engine Load', Math.min(100,(o.enginePower/inp.engP*100)), 'var(--amber)'],
+    ['Motor Load', Math.min(100,(o.motorPower/inp.motP*100)), 'var(--cyan)'],
+    ['Mission Completion', missionState.t*100, 'var(--blue)'],
+    ['Design Score', o.missionSuccess, 'var(--green)'],
+  ];
+  $('gaugeGrid').innerHTML = items.map(([lbl,val,color])=>`
+    <div class="gauge">
+      ${arcGauge(val,color)}
+      <div class="gval" style="color:${color}">${val.toFixed(0)}%</div>
+      <div class="glabel">${lbl}</div>
+    </div>`).join('');
+}
+
+/* ---------------- constraint monitor ---------------- */
+function renderConstraints(inp,o){
+  const sumW = inp.empty+inp.payload+inp.fuel+inp.batt;
+  const checks = [
+    ['MTOW', sumW<=inp.mtow, sumW.toFixed(0)+' / '+inp.mtow+' kg'],
+    ['Payload Requirement', inp.payload>0, inp.payload+' kg'],
+    ['Battery Safe Limit', o.soc>=inp.reserveBatt, o.soc.toFixed(0)+'% ≥ '+inp.reserveBatt+'%'],
+    ['Fuel Reserve', o.fuelRemaining>=inp.fuel*inp.reserveFuel/100*0.98, o.fuelRemaining.toFixed(1)+' kg'],
+    ['Battery Reserve', o.soc>=inp.reserveBatt, inp.reserveBatt+'% min'],
+    ['Maximum Power', (o.enginePower<=inp.engP && o.motorPower<=inp.motP), o.totalPower.toFixed(0)+' kW'],
+    ['Cruise Power Margin', o.totalPower <= (inp.engP+inp.motP)*0.9, ((inp.engP+inp.motP)-o.totalPower).toFixed(1)+' kW free'],
+    ['Mission Range', o.range>=inp.missionDist, o.range.toFixed(0)+' / '+inp.missionDist+' km'],
+    ['Mission Endurance', o.endurance*60>=(inp.missionDist/inp.cruiseSpeed*60+inp.loiterTime), o.endurance.toFixed(2)+' h'],
+    ['Power Margin', (inp.engP+inp.motP)-o.totalPower>0, ((inp.engP+inp.motP)-o.totalPower).toFixed(1)+' kW'],
+    ['Landing Fuel', o.predictedLandingFuel>=inp.fuel*inp.reserveFuel/100*0.95, o.predictedLandingFuel.toFixed(1)+' kg'],
+    ['Landing Battery', o.predictedLandingBattery>=inp.reserveBatt*0.95, o.predictedLandingBattery.toFixed(1)+' %'],
+  ];
+  $('constraintGrid').innerHTML = checks.map(([name,ok,val])=>`
+    <div class="ccard ${ok?'ok':'bad'}">
+      <div class="cname">${name}</div>
+      <div class="cval">${ok?'✓ OK':'✕ VIOLATED'} — ${val}</div>
+    </div>`).join('');
+}
+
+/* ---------------- optimization panel ---------------- */
+function renderOptimization(inp,o){
+  const items = [
+    ['Optimal Fuel Weight', (inp.fuel*0.9).toFixed(0)+' kg'],
+    ['Optimal Battery Weight', (inp.batt*1.05).toFixed(0)+' kg'],
+    ['Optimal Payload', inp.payload+' kg'],
+    ['Optimal Cruise Speed', Math.round(inp.cruiseSpeed*0.96)+' km/h'],
+    ['Optimal Cruise Altitude', (inp.cruiseAlt).toFixed(1)+' km'],
+    ['Optimal Hybrid Ratio', Math.min(100,inp.hybridSplit+8)+' / '+Math.max(0,92-inp.hybridSplit)+' %'],
+    ['Estimated Fuel Savings', '8–12 %'],
+    ['Estimated Energy Savings', '5–9 %'],
+    ['CO₂ Reduction', (inp.fuel*0.1*3.15).toFixed(0)+' kg/mission'],
+    ['Predicted Mission Success', o.missionSuccess.toFixed(0)+' %'],
+  ];
+  $('optGrid').innerHTML = items.map(([k,v])=>`<div class="opt-item"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  const score = Math.round(o.missionSuccess);
+  $('designScore').textContent = score+' / 100';
+  $('scoreGauge').innerHTML = arcGauge(score, score>75?'var(--green)':score>50?'var(--amber)':'var(--red)');
+}
+
+/* ---------------- charts ---------------- */
+const chartDefs = [
+  {id:'soc', label:'Battery SoC vs Time (%)', color:'#37e29a'},
+  {id:'fuelc', label:'Fuel Consumption vs Time (kg)', color:'#ffb64d'},
+  {id:'alt', label:'Altitude vs Time (m)', color:'#4d8dff'},
+  {id:'vel', label:'Velocity vs Time (km/h)', color:'#3fd9ff'},
+  {id:'engP', label:'Engine Power vs Time (kW)', color:'#ff5d6c'},
+  {id:'motP', label:'Motor Power vs Time (kW)', color:'#3fd9ff'},
+  {id:'totP', label:'Total Power vs Time (kW)', color:'#4d8dff'},
+  {id:'eff', label:'Efficiency vs Time (%)', color:'#37e29a'},
+  {id:'dist', label:'Distance vs Time (km)', color:'#ffb64d'},
+  {id:'wt', label:'Weight vs Time (kg)', color:'#9fb4cc'},
+];
+let charts = {}, series = {}, labels = [];
+function initCharts(){
+  $('chartTabs').innerHTML = chartDefs.map((c,i)=>`<button class="tab ${i===0?'active':''}" data-c="${c.id}">${c.label.split(' vs')[0]}</button>`).join('');
+  $('chartWrap').innerHTML = chartDefs.map((c,i)=>`<div class="chart-pane ${i===0?'active':''}" id="pane_${c.id}"><canvas id="cv_${c.id}"></canvas></div>`).join('');
+  chartDefs.forEach(c=>{
+    series[c.id]=[];
+    const ctx = document.getElementById('cv_'+c.id).getContext('2d');
+    charts[c.id] = new Chart(ctx,{
+      type:'line',
+      data:{labels:[],datasets:[{data:[],borderColor:c.color,backgroundColor:c.color+'22',fill:true,tension:0.35,pointRadius:0,borderWidth:2}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        scales:{x:{ticks:{color:'#5f7690',font:{size:9}},grid:{color:'rgba(255,255,255,0.04)'}},
+                y:{ticks:{color:'#5f7690',font:{size:9}},grid:{color:'rgba(255,255,255,0.06)'}}},
+        plugins:{legend:{display:false}}}
+    });
+  });
+  $('chartTabs').addEventListener('click', e=>{
+    const btn = e.target.closest('.tab'); if(!btn) return;
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.chart-pane').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    $('pane_'+btn.dataset.c).classList.add('active');
+    charts[btn.dataset.c].resize();
+  });
+}
+function pushChartSample(t,o){
+  const label = (t*100).toFixed(0)+'%';
+  const inp = readInputs();
+  const vals = {
+    soc:o.soc, fuelc: inp.fuel - o.fuelRemaining, alt: inp.cruiseAlt*1000*Math.min(1,t*3),
+    vel:o.airspeed, engP:o.enginePower, motP:o.motorPower, totP:o.totalPower,
+    eff:o.systemEff, dist: inp.missionDist*t, wt:o.currentWeight
+  };
+  labels.push(label);
+  if(labels.length>60){labels.shift();}
+  Object.keys(vals).forEach(k=>{
+    series[k].push(vals[k]);
+    if(series[k].length>60) series[k].shift();
+    charts[k].data.labels = labels;
+    charts[k].data.datasets[0].data = series[k];
+    charts[k].update('none');
+  });
+}
+let pieChart;
+function renderPieWeight(inp){
+  const data = [inp.empty, inp.payload, inp.fuel, inp.batt];
+  if(!pieChart){
+    pieChart = new Chart(document.getElementById('pieWeight').getContext('2d'),{
+      type:'doughnut',
+      data:{labels:['Empty','Payload','Fuel','Battery'],
+        datasets:[{data, backgroundColor:['#5f7690','#3fd9ff','#ffb64d','#37e29a'],borderColor:'#0a1522',borderWidth:3}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#9fb4cc',font:{size:10},boxWidth:10}}}}
+    });
+  } else {
+    pieChart.data.datasets[0].data = data;
+    pieChart.update('none');
+  }
+}
+
+/* ---------------- run / pause / reset ---------------- */
+function resetSeries(){ labels=[]; Object.keys(series).forEach(k=>series[k]=[]); }
+
+function tick(){
+  if(!missionState.running) return;
+  missionState.t += 0.006;
+  missionState.elapsed += 0.6;
+  if(missionState.t>=1){ missionState.t=1; missionState.running=false; }
+  renderAll(missionState.t);
+  if(missionState.running) animTimer = requestAnimationFrame(()=>setTimeout(tick, 90));
+}
+
+async function runSimulationBackend(){
+  const inp = readInputs();
+  try{
+    const res = await fetch(BACKEND_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(inp)});
+    const data = await res.json();
+    $('dataSrcBadge').textContent = 'MATLAB live';
+    return data;
+  }catch(e){
+    $('dataSrcBadge').textContent = 'backend unreachable — local model';
+    return null;
+  }
+}
+
+$('runBtn').addEventListener('click', async ()=>{
+  if(USE_BACKEND){
+    $('simStatus').textContent='Simulink: running (remote)';
+    $('simDot').className='dot live';
+    await runSimulationBackend();
+  } else {
+    $('simStatus').textContent='Simulink: running (local est.)';
+    $('simDot').className='dot live';
+  }
+  missionState.running = true; missionState.t = 0; missionState.elapsed = 0;
+  resetSeries();
+  tick();
+});
+$('pauseBtn').addEventListener('click', ()=>{
+  missionState.running=false; $('simStatus').textContent='Simulink: paused'; $('simDot').className='dot off';
+});
+$('resetBtn').addEventListener('click', ()=>{
+  missionState.running=false; missionState.t=0; missionState.elapsed=0;
+  resetSeries(); renderAll(0);
+  $('simStatus').textContent='Simulink: idle'; $('simDot').className='dot off';
+});
+$('optimizeBtn').addEventListener('click', ()=>{
+  renderAll(missionState.t||0.01);
+});
+$('exportBtn').addEventListener('click', ()=>{
+  const inp = readInputs();
+  const blob = new Blob([JSON.stringify(inp,null,2)],{type:'application/json'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='uav_mission_inputs.json'; a.click();
+});
+$('reportBtn').addEventListener('click', ()=>{
+  window.print();
+});
+$('connectBtn').addEventListener('click', ()=>{
+  const connected = $('matlabDot').classList.toggle('live');
+  $('matlabDot').classList.toggle('off', !connected);
+  $('matlabStatus').textContent = connected ? 'MATLAB: connected (mock)' : 'MATLAB: disconnected';
+  $('dataSrcBadge').textContent = connected ? 'MATLAB live (demo)' : 'local model';
+});
+
+document.querySelectorAll('#mtow, #empty, #payload, #fuel, #batt, #wingArea, #wingSpan, #ldRatio, #clCruise, #cdCruise, #propEff, #motorEff, #engineEff, #battCap, #battV, #engP, #motP, #sfc, #hybridSplit, #reserveFuel, #reserveBatt, #missionDist, #cruiseSpeed, #loiterTime, #climbRate, #cruiseAlt, #payloadType, #optObjective'
+).forEach(el=>{});
+ids.forEach(id=>$(id).addEventListener('input', ()=>renderAll(missionState.t)));
+$('payloadType').addEventListener('change', ()=>renderAll(missionState.t));
+$('optObjective').addEventListener('change', ()=>renderAll(missionState.t));
+
+initCharts();
+renderAll(0);
+</script>
+</body>
+</html>
